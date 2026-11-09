@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lingyun
+      POSTGRES_PASSWORD: lingyun
+      POSTGRES_DB: lingyun
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lingyun -d lingyun"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "43123:43123"
+    environment:
+      DATABASE_URL: postgresql://lingyun:lingyun@postgres:5432/lingyun?schema=public
+      AUTH_SECRET: dev-only-change-me-lingyun-auth-secret-32b
+      AUTH_USERNAME: operator
+      AUTH_PASSWORD: lingyun-demo
+      AUTH_DISPLAY_NAME: 运营负责人
+      DEMO_HINT: "true"
+      SEED_ON_BOOT: "true"
+      FILE_STORAGE_DIR: /data/uploads
+      PORT: "43123"
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+      FEISHU_SECRET_KEY: ${FEISHU_SECRET_KEY:-}
+      FEISHU_OPEN_BASE_URL: ${FEISHU_OPEN_BASE_URL:-https://open.feishu.cn}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:

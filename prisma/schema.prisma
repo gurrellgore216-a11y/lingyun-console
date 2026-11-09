@@ -1,0 +1,460 @@
+// 凌云运营总控台 V1 — Stage 1 schema.
+// PostgreSQL is the source of truth. Times are timestamptz.
+// Common columns: id, created_at, updated_at, created_by, source_type.
+// Tables not used by the Stage 1 UI are still migrated so later stages extend them.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  displayName  String   @map("display_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
+
+model AccountGroup {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  category    String    @default("内容品牌")
+  status      String    @default("active")
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?   @map("created_by") @db.Uuid
+  sourceType  String    @default("manual") @map("source_type")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  accounts PlatformAccount[]
+  topics   TopicIdea[]
+
+  @@index([status])
+  @@map("account_groups")
+}
+
+model PlatformAccount {
+  id          String    @id @default(uuid()) @db.Uuid
+  groupId     String    @map("group_id") @db.Uuid
+  platform    Platform
+  platformUid String?   @map("platform_uid")
+  displayName String    @map("display_name")
+  profileUrl  String?   @map("profile_url")
+  status      String    @default("active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?   @map("created_by") @db.Uuid
+  sourceType  String    @default("manual") @map("source_type")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  group         AccountGroup      @relation(fields: [groupId], references: [id])
+  profile       AccountProfile?
+  publications  Publication[]
+  targets       ContentTarget[]
+  metrics       AccountMetric[]
+  importBatches ImportBatch[]
+
+  @@unique([platform, platformUid])
+  @@index([groupId])
+  @@index([status])
+  @@map("platform_accounts")
+}
+
+model AccountProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  accountId      String   @unique @map("account_id") @db.Uuid
+  positioning    String?
+  audience       Json     @default("{}")
+  contentRules   Json     @default("{}") @map("content_rules")
+  writingRules   Json     @default("{}") @map("writing_rules")
+  scoreThreshold Int      @default(85) @map("score_threshold")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+  sourceType     String   @default("manual") @map("source_type")
+
+  account PlatformAccount @relation(fields: [accountId], references: [id])
+
+  @@map("account_profiles")
+}
+
+model ContentItem {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  contentType String    @default("video") @map("content_type")
+  topicId     String?   @map("topic_id") @db.Uuid
+  externalKey String?   @unique @map("external_key")
+  sourceType  String    @default("manual") @map("source_type")
+  status      String    @default("draft")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?   @map("created_by") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  topic        TopicIdea?         @relation(fields: [topicId], references: [id])
+  versions     ContentVersion[]
+  targets      ContentTarget[]
+  publications Publication[]
+  assetLinks   ContentAssetLink[]
+  reviews      Review[]
+  jobs         ExternalJob[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("content_items")
+}
+
+model ContentTarget {
+  id         String    @id @default(uuid()) @db.Uuid
+  contentId  String    @map("content_id") @db.Uuid
+  accountId  String    @map("account_id") @db.Uuid
+  planAt     DateTime? @map("plan_at") @db.Timestamptz(6)
+  status     String    @default("planned")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+  sourceType String    @default("manual") @map("source_type")
+
+  content ContentItem     @relation(fields: [contentId], references: [id])
+  account PlatformAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, planAt])
+  @@index([contentId])
+  @@map("content_targets")
+}
+
+model ContentVersion {
+  id         String   @id @default(uuid()) @db.Uuid
+  contentId  String   @map("content_id") @db.Uuid
+  versionNo  Int      @map("version_no")
+  body       String   @default("")
+  metadata   Json     @default("{}")
+  status     String   @default("draft")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+  sourceType String   @default("manual") @map("source_type")
+
+  content      ContentItem        @relation(fields: [contentId], references: [id])
+  publications Publication[]
+  assetLinks   ContentAssetLink[]
+  reviews      Review[]
+
+  @@unique([contentId, versionNo])
+  @@map("content_versions")
+}
+
+model Asset {
+  id         String   @id @default(uuid()) @db.Uuid
+  storageKey String   @map("storage_key")
+  fileName   String   @map("file_name")
+  mimeType   String?  @map("mime_type")
+  sizeBytes  BigInt?  @map("size_bytes")
+  sha256     String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+  sourceType String   @default("manual") @map("source_type")
+
+  links ContentAssetLink[]
+
+  @@index([sha256])
+  @@map("assets")
+}
+
+model ContentAssetLink {
+  id         String   @id @default(uuid()) @db.Uuid
+  contentId  String   @map("content_id") @db.Uuid
+  versionId  String?  @map("version_id") @db.Uuid
+  assetId    String   @map("asset_id") @db.Uuid
+  assetRole  String   @map("asset_role")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+  sourceType String   @default("manual") @map("source_type")
+
+  content ContentItem     @relation(fields: [contentId], references: [id])
+  version ContentVersion? @relation(fields: [versionId], references: [id])
+  asset   Asset           @relation(fields: [assetId], references: [id])
+
+  @@index([contentId])
+  @@map("content_asset_links")
+}
+
+model Publication {
+  id             String    @id @default(uuid()) @db.Uuid
+  contentId      String    @map("content_id") @db.Uuid
+  versionId      String    @map("version_id") @db.Uuid
+  accountId      String    @map("account_id") @db.Uuid
+  title          String?
+  platformPostId String?   @map("platform_post_id")
+  postUrl        String?   @map("post_url")
+  normalizedUrl  String?   @map("normalized_url")
+  dedupeKey      String    @unique @map("dedupe_key")
+  publishedAt    DateTime  @map("published_at") @db.Timestamptz(6)
+  status         String    @default("published")
+  importBatchId  String?   @map("import_batch_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+  sourceType     String    @default("manual") @map("source_type")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  content ContentItem         @relation(fields: [contentId], references: [id])
+  version ContentVersion      @relation(fields: [versionId], references: [id])
+  account PlatformAccount     @relation(fields: [accountId], references: [id])
+  metrics PublicationMetric[]
+
+  @@index([accountId, publishedAt])
+  @@index([publishedAt])
+  @@index([status])
+  @@index([importBatchId])
+  @@map("publications")
+}
+
+/// Append-only. Application code inserts snapshots; a trigger rejects payload updates and deletes.
+model PublicationMetric {
+  id             String   @id @default(uuid()) @db.Uuid
+  publicationId  String   @map("publication_id") @db.Uuid
+  metricAsOf     DateTime @map("metric_as_of") @db.Timestamptz(6)
+  capturedAt     DateTime @map("captured_at") @db.Timestamptz(6)
+  metricSource   String   @map("metric_source")
+  metrics        Json
+  rawValues      Json     @default("{}") @map("raw_values")
+  availability   Json     @default("{}")
+  idempotencyKey String   @unique @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+  sourceType     String   @default("manual") @map("source_type")
+
+  publication Publication @relation(fields: [publicationId], references: [id])
+
+  @@index([publicationId, metricAsOf])
+  @@index([capturedAt])
+  @@map("publication_metrics")
+}
+
+model AccountMetric {
+  id         String   @id @default(uuid()) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  metricDate DateTime @map("metric_date") @db.Date
+  capturedAt DateTime @map("captured_at") @db.Timestamptz(6)
+  metrics    Json
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+  sourceType String   @default("manual") @map("source_type")
+
+  account PlatformAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, metricDate])
+  @@map("account_metrics")
+}
+
+model TopicIdea {
+  id             String   @id @default(uuid()) @db.Uuid
+  title          String
+  painPoint      String?  @map("pain_point")
+  accountGroupId String?  @map("account_group_id") @db.Uuid
+  sourceRef      String?  @map("source_ref")
+  priority       Int      @default(0)
+  status         String   @default("open")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+  sourceType     String   @default("manual") @map("source_type")
+
+  group    AccountGroup? @relation(fields: [accountGroupId], references: [id])
+  contents ContentItem[]
+
+  @@map("topic_ideas")
+}
+
+model ReferencePost {
+  id           String   @id @default(uuid()) @db.Uuid
+  platform     String
+  sourceUrl    String   @map("source_url")
+  authorName   String?  @map("author_name")
+  observations Json     @default("{}")
+  rightsStatus String   @default("unknown") @map("rights_status")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?  @map("created_by") @db.Uuid
+  sourceType   String   @default("manual") @map("source_type")
+
+  @@map("reference_posts")
+}
+
+model Review {
+  id         String    @id @default(uuid()) @db.Uuid
+  contentId  String    @map("content_id") @db.Uuid
+  versionId  String?   @map("version_id") @db.Uuid
+  reviewType String    @map("review_type")
+  score      Decimal?  @db.Decimal(5, 2)
+  result     String
+  reviewerId String?   @map("reviewer_id") @db.Uuid
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  comment    String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+  sourceType String    @default("manual") @map("source_type")
+
+  content ContentItem     @relation(fields: [contentId], references: [id])
+  version ContentVersion? @relation(fields: [versionId], references: [id])
+
+  @@index([contentId])
+  @@map("reviews")
+}
+
+model ExternalJob {
+  id         String   @id @default(uuid()) @db.Uuid
+  jobId      String   @unique @map("job_id")
+  provider   String
+  contentId  String?  @map("content_id") @db.Uuid
+  requestRef String   @map("request_ref")
+  status     String   @default("pending")
+  resultRef  String?  @map("result_ref")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+  sourceType String   @default("system") @map("source_type")
+
+  content ContentItem? @relation(fields: [contentId], references: [id])
+
+  @@unique([provider, requestRef])
+  @@map("external_jobs")
+}
+
+model ImportBatch {
+  id            String    @id @default(uuid()) @db.Uuid
+  sourceFile    String    @map("source_file")
+  storageKey    String    @map("storage_key")
+  fileSha256    String    @map("file_sha256")
+  fileSizeBytes Int       @map("file_size_bytes")
+  mappingVersion String   @default("v1") @map("mapping_version")
+  mapping       Json      @default("{}")
+  accountId     String?   @map("account_id") @db.Uuid
+  totalRows     Int       @default(0) @map("total_rows")
+  validRows     Int       @default(0) @map("valid_rows")
+  failedRows    Int       @default(0) @map("failed_rows")
+  committedRows Int       @default(0) @map("committed_rows")
+  duplicateRows Int       @default(0) @map("duplicate_rows")
+  status        String    @default("uploaded")
+  headers       Json      @default("[]")
+  errorSummary  String?   @map("error_summary")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  sourceType    String    @default("import") @map("source_type")
+  committedAt   DateTime? @map("committed_at") @db.Timestamptz(6)
+
+  account PlatformAccount? @relation(fields: [accountId], references: [id])
+  rows    ImportRow[]
+
+  @@index([fileSha256])
+  @@index([status])
+  @@index([createdAt])
+  @@map("import_batches")
+}
+
+model ImportRow {
+  id             String   @id @default(uuid()) @db.Uuid
+  batchId        String   @map("batch_id") @db.Uuid
+  rowNo          Int      @map("row_no")
+  rawData        Json     @map("raw_data")
+  normalizedData Json?    @map("normalized_data")
+  errorCode      String?  @map("error_code")
+  errorDetail    String?  @map("error_detail")
+  recordRef      String?  @map("record_ref") @db.Uuid
+  status         String   @default("pending")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, rowNo])
+  @@index([batchId, status])
+  @@map("import_rows")
+}
+
+model SyncJob {
+  id          String    @id @default(uuid()) @db.Uuid
+  jobId       String    @unique @map("job_id")
+  targetType  String    @map("target_type")
+  sourceType  String    @map("source_type")
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz(6)
+  result      String?
+  errorDetail String?   @map("error_detail")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?   @map("created_by") @db.Uuid
+
+  @@map("sync_jobs")
+}
+
+model FeishuRecordLink {
+  id          String   @id @default(uuid()) @db.Uuid
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id") @db.Uuid
+  appToken    String   @map("app_token")
+  tableId     String   @map("table_id")
+  recordId    String   @map("record_id")
+  syncVersion Int      @default(0) @map("sync_version")
+  lastHash    String?  @map("last_hash")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?  @map("created_by") @db.Uuid
+  sourceType  String   @default("feishu") @map("source_type")
+
+  @@unique([entityType, entityId, tableId])
+  @@map("feishu_record_links")
+}
+
+/// 飞书等外部连接的凭证。secret 只存密文，不存 tenant_access_token。
+model IntegrationSetting {
+  id           String    @id @default(uuid()) @db.Uuid
+  provider     String    @unique
+  appId        String    @map("app_id")
+  secretCipher String    @map("secret_cipher")
+  status       String    @default("unconfigured")
+  lastError    String?   @map("last_error")
+  lastCheckedAt DateTime? @map("last_checked_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?   @map("created_by") @db.Uuid
+  sourceType   String    @default("manual") @map("source_type")
+
+  @@map("integration_settings")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  action        String
+  entityType    String   @map("entity_type")
+  entityId      String?  @map("entity_id")
+  changedFields Json?    @map("changed_fields")
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  @@index([occurredAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+enum Platform {
+  douyin
+  wechat_channels
+  xiaohongshu
+}
