@@ -18,7 +18,7 @@ export const TRANSITIONS: Record<string, readonly string[]> = {
   draft: ["pending_review", "inbox", "archived"],
   pending_review: ["ready", "draft", "rejected", "archived"],
   ready: ["draft", "published", "archived"],
-  rejected: ["draft", "archived"],
+  rejected: ["draft", "pending_review", "archived"],
   published: ["archived"],
   archived: [],
 };

@@ -121,6 +121,9 @@ export async function submitReviewAction(formData: FormData) {
   if (!(REVIEW_DECISIONS as readonly string[]).includes(decision)) {
     back("/reviews", "请选择终审结论");
   }
+  if (!Number.isFinite(score) || score < 0 || score > 100) {
+    back("/reviews", "评分必须是 0–100 的数字");
+  }
   let message = "";
   let passed = false;
   try {
@@ -129,7 +132,7 @@ export async function submitReviewAction(formData: FormData) {
       include: { versions: { orderBy: { versionNo: "desc" }, take: 1 } },
     });
     if (!content) throw new Error("内容不存在");
-    if (!canTransition(content.status, "pending_review") && content.status !== "pending_review") {
+    if (content.status !== "pending_review") {
       throw new Error(`只有待审核内容能终审，当前是「${content.status}」`);
     }
     const targets = await prisma.contentTarget.findMany({
