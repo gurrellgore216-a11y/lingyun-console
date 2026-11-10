@@ -49,7 +49,10 @@ async function main() {
   console.log(apply ? "=== APPLY：将执行备份 + 软删 ===" : "=== DRY-RUN：影响面（未写库）===");
   console.table(scope);
 
-  const seedOn = /^SEED_ON_BOOT\s*=\s*true/i.test(readFileSync(path.resolve(process.cwd(), ".env"), "utf8"));
+  const envText = readFileSync(path.resolve(process.cwd(), ".env"), "utf8");
+  const seedOn = envText
+    .split(/\r?\n/)
+    .some((line) => /^SEED_ON_BOOT\s*=\s*true/i.test(line.trim()));
   if (seedOn) {
     console.warn("注意：.env 中 SEED_ON_BOOT=true，dev 重启会重新播种内置演示账号；重建前建议改为 false。");
   }
