@@ -188,4 +188,38 @@ describe("导入校验", () => {
     assert.equal(result[0].normalized?.accountId, "a-dy");
     assert.match(result[0].notices.join(""), /不一致/);
   });
+
+  it("缺统计日期时：默认严格拦截，开启回退则按发布时间生成快照日期", () => {
+    const looseHeaders = ["平台", "账号名称", "平台账号ID", "标题", "发布时间", "播放量"];
+    const looseMapping = suggestMapping(looseHeaders);
+    const cells = {
+      平台: "抖音",
+      账号名称: "狠人思维库",
+      平台账号ID: "HR-DY-001",
+      标题: "统计日期回退用例",
+      发布时间: "2026-11-08 10:00",
+      播放量: "120",
+    };
+    const strict = validateRows({
+      rows: [row(2, cells)],
+      mapping: looseMapping,
+      defaultAccountId: null,
+      accounts,
+      existingDedupeKeys: new Set(),
+    });
+    assert.equal(strict[0].status, "invalid");
+    assert.ok(strict[0].errors.some((issue) => issue.code === "METRIC_TIME_MISSING"));
+
+    const loose = validateRows({
+      rows: [row(2, cells)],
+      mapping: looseMapping,
+      defaultAccountId: null,
+      accounts,
+      existingDedupeKeys: new Set(),
+      fallbackMetricDateToPublished: true,
+    });
+    assert.equal(loose[0].status, "ready");
+    assert.ok(loose[0].normalized?.metricAsOf);
+    assert.match(loose[0].notices.join(""), /发布时间/);
+  });
 });

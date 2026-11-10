@@ -26,6 +26,7 @@ export async function quickImportAction(formData: FormData) {
       filename: file.name || "upload.csv",
       userId: user.id,
       accountId,
+      fallbackMetricDateToPublished: true,
     });
     revalidatePath("/");
     revalidatePath("/publications");
@@ -47,7 +48,7 @@ export async function completeImportAction(formData: FormData) {
   if (!batch) failImport("导入批次不存在");
   const stored =
     batch.mapping && typeof batch.mapping === "object" && !Array.isArray(batch.mapping)
-      ? (batch.mapping as { fields?: FieldMapping; metricSourceDefault?: string | null })
+      ? (batch.mapping as { fields?: FieldMapping; metricSourceDefault?: string | null; fallbackMetricDateToPublished?: boolean | null })
       : {};
   const mapping: FieldMapping = { ...(stored.fields ?? {}) };
   for (const [key, value] of formData.entries()) {
@@ -68,6 +69,7 @@ export async function completeImportAction(formData: FormData) {
       userId: user.id,
       forceAccount: true,
       metricSourceDefault: stored.metricSourceDefault || undefined,
+      fallbackMetricDateToPublished: stored.fallbackMetricDateToPublished !== false,
     });
     const summary = await commitBatch(batchId, user.id);
     await writeAudit({

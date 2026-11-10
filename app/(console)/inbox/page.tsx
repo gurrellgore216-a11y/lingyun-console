@@ -3,7 +3,7 @@ import { listAccountOptions } from "@/lib/accounts";
 import { prisma } from "@/lib/db";
 import { formatShanghai } from "@/lib/dates";
 import { PLATFORM_LABEL, sourceLabel, type PlatformCode } from "@/lib/platforms";
-import { assignInboxAction } from "@/lib/actions/stage2";
+import { assignInboxAction, submitManualDraftAction } from "@/lib/actions/stage2";
 import { Notice, one } from "@/components/stage2-ui";
 import { NativeSelect } from "@/components/native-select";
 import { PageHeader } from "@/components/page-header";
@@ -88,6 +88,39 @@ export default async function InboxPage({
           )}
         </section>
         <div className="grid gap-4 lg:col-span-2">
+          <section className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+            <h2 className="font-medium">粘贴正文成草稿（Word / 文档 / 脚本）</h2>
+            <p className="mt-1 mb-3 text-xs leading-5 text-muted-foreground">
+              把 Word 或脚本里的标题、正文粘进来。选账号直接进草稿，不选先进待分配；只入库不自动发布。
+            </p>
+            <form action={submitManualDraftAction} className="grid gap-2">
+              <input
+                name="title"
+                required
+                maxLength={300}
+                placeholder="标题（必填）"
+                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              />
+              <NativeSelect name="accountId" defaultValue="">
+                <option value="">不选账号，先进入待分配</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.groupName} · {PLATFORM_LABEL[account.platform as PlatformCode]} · {account.displayName}
+                  </option>
+                ))}
+              </NativeSelect>
+              <textarea
+                name="scriptText"
+                required
+                rows={8}
+                placeholder="粘贴正文 / 口播稿 / 笔记文案，保留原始措辞，后续再去 AI 腔和体检"
+                className="rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6"
+              />
+              <Button type="submit" size="sm">
+                保存为草稿
+              </Button>
+            </form>
+          </section>
           <section className="rounded-xl bg-card p-4 text-sm leading-6 text-muted-foreground ring-1 ring-foreground/10">
             <h2 className="font-medium text-foreground">提交协议</h2>
             <p className="mt-2">

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { canTransition, evaluateReview, REVIEW_DECISIONS, type ReviewDecision } from "@/lib/stage2/status";
+import { intakeContent } from "@/lib/stage2/intake";
 import {
   AssetError,
   linkAssetToContent,
@@ -393,4 +394,44 @@ export async function linkAssetAction(formData: FormData) {
   revalidatePath("/assets");
   revalidatePath(`/content/${contentId}`);
   back("/assets", "素材已挂到内容", true);
+}
+
+/**
+ * 人工粘贴 Word / 文档正文成草稿：选账号直接进草稿，不选进待分配收件箱。
+ * 与外部 /api/extensions/content-intake 共用同一写入口，保证不会绕开发稿状态机。
+ */
+export async function submitManualDraftAction(formData: FormData) {
+  const user = await requireUser();
+  const title = text(formData, "title");
+  const scriptText = String(formData.get("scriptText") ?? "");
+  const accountId = text(formData, "accountId") || undefined;
+  if (!title) back("/inbox", "请填写标题");
+  if (!scriptText.trim()) back("/inbox", "请粘贴正文（口播稿 / 文案 / 笔记正文）");
+  const externalTaskId = `manual:${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  try {
+    const result = await intakeContent(
+      {
+        external_task_id: externalTaskId,
+        source_system: "manual",
+        title,
+        script_text: scriptText,
+        ...(accountId ? { account_id: accountId } : {}),
+        asset_refs: [],
+        metadata: { via: "manual_form" },
+      },
+      user.id,
+    );
+    revalidatePath("/");
+    revalidatePath("/inbox");
+    revalidatePath("/content");
+    back(
+      "/inbox",
+      result.accountId
+        ? "已按草稿保存到所选账号，可进入内容档案送审"
+        : "已进入待分配收件箱，先指派账号再进入审核流程",
+      true,
+    );
+  } catch (error) {
+    back("/inbox", error instanceof Error ? error.message : "正文保存失败");
+  }
 }

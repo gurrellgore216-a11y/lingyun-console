@@ -51,6 +51,7 @@ export async function validateStoredBatch(input: {
   userId: string;
   forceAccount?: boolean;
   metricSourceDefault?: string;
+  fallbackMetricDateToPublished?: boolean;
 }) {
   const batch = await prisma.importBatch.findUnique({ where: { id: input.batchId } });
   if (!batch) throw new Error("导入批次不存在");
@@ -83,6 +84,7 @@ export async function validateStoredBatch(input: {
     existingDedupeKeys: existing,
     forceAccount: input.forceAccount,
     metricSourceDefault: input.metricSourceDefault,
+    fallbackMetricDateToPublished: input.fallbackMetricDateToPublished,
   });
   await prisma.$transaction(async (tx) => {
     await tx.importRow.deleteMany({ where: { batchId: batch.id } });
@@ -112,6 +114,7 @@ export async function validateStoredBatch(input: {
           defaultAccountId: input.defaultAccountId,
           forceAccount: Boolean(input.forceAccount),
           metricSourceDefault: input.metricSourceDefault ?? null,
+          fallbackMetricDateToPublished: input.fallbackMetricDateToPublished ?? null,
         },
         accountId: input.defaultAccountId,
         totalRows: validated.length,
@@ -157,6 +160,7 @@ export async function quickImport(input: {
   accountId: string;
   mappingOverrides?: FieldMapping;
   metricSourceDefault?: string;
+  fallbackMetricDateToPublished?: boolean;
 }): Promise<QuickImportResult> {
   const batch = await createBatchFromUpload({
     buffer: input.buffer,
@@ -192,6 +196,7 @@ export async function quickImport(input: {
     userId: input.userId,
     forceAccount: true,
     metricSourceDefault: input.metricSourceDefault,
+    fallbackMetricDateToPublished: input.fallbackMetricDateToPublished ?? true,
   });
   const summary = await commitBatch(batch.id, input.userId);
   return { batchId: batch.id, missing: [], summary };

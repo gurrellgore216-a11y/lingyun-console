@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { writeAudit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { isUniqueViolation, prisma } from "@/lib/db";
-import { isPlatformCode } from "@/lib/platforms";
+import { isPlatformCode, parsePlatform } from "@/lib/platforms";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -149,4 +149,95 @@ export async function updateAccountAction(_prev: ActionState, formData: FormData
   revalidatePath(`/accounts/${id}`);
   revalidatePath("/accounts");
   return { ok: true, message: "账号资料已保存。历史发布仍挂在原来的账号 ID 上。" };
+}
+
+/**
+ * 批量建档：每行「账号组,平台,展示名称,平台ID,主页链接」（后两列可空）。
+ * 组不存在则自动新建；同一平台+平台ID 已存在则跳过，不覆盖、不改名。
+ */
+export async function bulkImportAccountsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const raw = String(formData.get("rows") ?? "");
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return { ok: false, message: "请粘贴至少一行账号" };
+
+  let created = 0;
+  let skipped = 0;
+  const problems: string[] = [];
+  const groupCache = new Map<string, string>();
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const cells = lines[index].split(/[,，\t;；]/).map((cell) => cell.trim());
+    const [groupName, platformText, displayName, platformUid, profileUrl] = cells;
+    if (!groupName || !platformText || !displayName) {
+      problems.push(`第${index + 1}行：缺少组名 / 平台 / 名称`);
+      continue;
+    }
+    const platform = parsePlatform(platformText);
+    if (!platform) {
+      problems.push(`第${index + 1}行：平台「${platformText}」认不出（抖音 / 视频号 / 小红书）`);
+      continue;
+    }
+
+    let groupId = groupCache.get(groupName);
+    if (!groupId) {
+      const existingGroup = await prisma.accountGroup.findFirst({ where: { name: groupName, deletedAt: null } });
+      if (existingGroup) {
+        groupId = existingGroup.id;
+      } else {
+        const group = await prisma.accountGroup.create({
+          data: { name: groupName, category: "内容品牌", createdBy: user.id, sourceType: "manual" },
+        });
+        groupId = group.id;
+      }
+      groupCache.set(groupName, groupId);
+    }
+
+    const uid = platformUid || null;
+    if (uid) {
+      const duplicated = await prisma.platformAccount.findFirst({ where: { platform, platformUid: uid } });
+      if (duplicated) {
+        skipped += 1;
+        continue;
+      }
+    }
+    try {
+      await prisma.platformAccount.create({
+        data: {
+          groupId,
+          platform,
+          platformUid: uid,
+          displayName,
+          profileUrl: profileUrl || null,
+          createdBy: user.id,
+          sourceType: "manual",
+          profile: { create: { scoreThreshold: 85, createdBy: user.id, sourceType: "manual" } },
+        },
+      });
+      created += 1;
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        skipped += 1;
+      } else {
+        problems.push(`第${index + 1}行：${error instanceof Error ? error.message : "写入失败"}`);
+      }
+    }
+  }
+
+  await writeAudit({
+    actorId: user.id,
+    action: "bulk_import_accounts",
+    entityType: "account_group",
+    changedFields: { created, skipped, problems: problems.length },
+  });
+  revalidatePath("/accounts");
+
+  const summary = `新建 ${created} 个，跳过已存在 ${skipped} 个`;
+  if (problems.length > 0) {
+    return { ok: false, message: `${summary}；问题行：${problems.slice(0, 8).join("；")}${problems.length > 8 ? "……" : ""}` };
+  }
+  return { ok: true, message: `${summary}。点进账号可补定位、受众与质量门槛。` };
 }

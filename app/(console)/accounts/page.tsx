@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { PLATFORM_LABEL, type PlatformCode, ACCOUNT_STATUS_LABEL } from "@/lib/platforms";
 import { AccountForm, GroupForm } from "@/components/account-forms";
+import { BulkAccountForm } from "@/components/bulk-account-form";
 import { PageHeader } from "@/components/page-header";
 import { PlatformBadge } from "@/components/platform-badge";
 
@@ -78,6 +79,10 @@ export default async function AccountsPage() {
           <AccountForm groups={groups.map((group) => ({ id: group.id, name: group.name }))} />
         </section>
       </div>
+      <section className="mt-6 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <h2 className="mb-3 font-medium">批量建档（粘贴表格行）</h2>
+        <BulkAccountForm />
+      </section>
     </div>
   );
 }

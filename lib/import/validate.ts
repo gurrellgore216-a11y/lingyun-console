@@ -147,6 +147,8 @@ export function validateRows(args: {
   /** 所选账号覆盖行内账号。行内名称只作提示，不拦导入。 */
   forceAccount?: boolean;
   metricSourceDefault?: string;
+  /** 有指标但缺统计日期时，用发布时间作为快照日期；单元测试不传以保持严格语义。 */
+  fallbackMetricDateToPublished?: boolean;
 }): ValidatedImportRow[] {
   const seen = new Set(args.existingDedupeKeys);
   return args.rows.map((row) => {
@@ -211,12 +213,17 @@ export function validateRows(args: {
       availability[field] = parsed.availability;
     }
     const metricDateRaw = pick(row.cells, args.mapping, "metric_as_of");
-    const metricAsOf = metricDateRaw ? parseDateTimeInput(metricDateRaw) : null;
+    let metricAsOf = metricDateRaw ? parseDateTimeInput(metricDateRaw) : null;
     if (metricDateRaw && !metricAsOf) {
       errors.push({ code: "METRIC_TIME_MISSING", message: "数据统计日期无法解析" });
     }
     if (hasProvidedMetric(availability) && !metricAsOf) {
-      errors.push({ code: "METRIC_TIME_MISSING", message: "已填写指标，但数据统计日期不明确" });
+      if (args.fallbackMetricDateToPublished && publishedAt) {
+        metricAsOf = publishedAt;
+        notices.push("未单独填统计日期，本次指标按发布时间作为快照日期");
+      } else {
+        errors.push({ code: "METRIC_TIME_MISSING", message: "已填写指标，但数据统计日期不明确" });
+      }
     }
 
     if (errors.length || !account || !publishedAt) {
