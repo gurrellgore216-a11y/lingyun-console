@@ -12,6 +12,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "test": "tsx --test tests/**/*.test.ts",
     "acceptance": "tsx scripts/acceptance.ts",
+    "backup:data": "tsx scripts/backup-export.ts",
     "smoke:stage2": "tsx scripts/stage2-smoke.ts",
     "smoke:feishu": "tsx scripts/feishu-smoke.ts",
     "smoke:llm": "tsx scripts/llm-smoke.ts",

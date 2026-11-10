@@ -90,15 +90,14 @@ export function parseMetricCell(rawInput: string, field: MetricField): ParsedCel
   if (!/^[+-]?\d+(\.\d+)?$/.test(text)) {
     return { ok: false, code: "METRIC_INVALID", message: `${METRIC_LABEL[field]}不是有效数字`, raw };
   }
-  const value = Number(text);
+  let value = Number(text);
   if (!Number.isFinite(value)) {
     return { ok: false, code: "METRIC_INVALID", message: `${METRIC_LABEL[field]}不是有效数字`, raw };
   }
   if (field === "completion_rate") {
-    if (percent && (value < 0 || value > 100)) {
-      return { ok: false, code: "METRIC_OUT_OF_RANGE", message: "完播率需在 0 到 100 之间", raw };
-    }
-    if (!percent && (value < 0 || value > 100)) {
+    // 不带百分号且落在 (0,1] 的值按小数比例处理（0.1617 = 16.17%），避免被当成 0.16%
+    if (!percent && value > 0 && value <= 1) value = value * 100;
+    if (value < 0 || value > 100) {
       return { ok: false, code: "METRIC_OUT_OF_RANGE", message: "完播率需在 0 到 100 之间", raw };
     }
   } else if (field === "follower_gain") {

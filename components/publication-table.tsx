@@ -32,14 +32,18 @@ export function PublicationTable({ rows, empty }: { rows: PublicationRow[]; empt
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>作品</TableHead>
             <TableHead>账号</TableHead>
             <TableHead>发布时间</TableHead>
-            <TableHead>播放</TableHead>
+            <TableHead className="text-right">播放</TableHead>
+            <TableHead className="text-right">点赞</TableHead>
+            <TableHead className="text-right">评论</TableHead>
+            <TableHead className="text-right">分享</TableHead>
+            <TableHead className="text-right">完播</TableHead>
             <TableHead>来源</TableHead>
             <TableHead>记录更新</TableHead>
           </TableRow>
@@ -47,7 +51,12 @@ export function PublicationTable({ rows, empty }: { rows: PublicationRow[]; empt
         <TableBody>
           {rows.map((row) => {
             const latest = row.metrics[0];
-            const views = latest ? readMetricMap(latest.metrics).view_count : undefined;
+            const map = latest ? readMetricMap(latest.metrics) : null;
+            const views = map?.view_count;
+            const likes = map?.like_count;
+            const comments = map?.comment_count;
+            const shares = map?.share_count;
+            const completion = map?.completion_rate;
             return (
               <TableRow key={row.id}>
                 <TableCell className="whitespace-normal">
@@ -65,12 +74,20 @@ export function PublicationTable({ rows, empty }: { rows: PublicationRow[]; empt
                   </Link>
                 </TableCell>
                 <TableCell>{formatShanghai(row.publishedAt)}</TableCell>
-                <TableCell>
-                  {latest ? (
-                    <MetricValue value={views} field="view_count" />
-                  ) : (
-                    <span className="text-muted-foreground">尚无快照</span>
-                  )}
+                <TableCell className="text-right">
+                  {latest ? <MetricValue value={views} field="view_count" /> : <span className="text-muted-foreground">尚无快照</span>}
+                </TableCell>
+                <TableCell className="text-right">
+                  <MetricValue value={likes} field="like_count" />
+                </TableCell>
+                <TableCell className="text-right">
+                  <MetricValue value={comments} field="comment_count" />
+                </TableCell>
+                <TableCell className="text-right">
+                  <MetricValue value={shares} field="share_count" />
+                </TableCell>
+                <TableCell className="text-right">
+                  <MetricValue value={completion} field="completion_rate" />
                 </TableCell>
                 <TableCell>{sourceLabel(row.sourceType)}</TableCell>
                 <TableCell>

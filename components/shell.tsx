@@ -25,28 +25,54 @@ const NAV = [
   { href: "/about", label: "阶段说明", group: "其他" },
 ];
 
+function isActive(href: string, pathname: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const [manual, setManual] = useState<Record<string, boolean>>({});
+  const primary = NAV.filter((item) => !item.group);
+  const groupNames = NAV.reduce<string[]>((acc, item) => {
+    if (item.group && !acc.includes(item.group)) acc.push(item.group);
+    return acc;
+  }, []);
+
+  const renderLink = (item: (typeof NAV)[number], index: number) => {
+    const active = isActive(item.href, pathname);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={onNavigate}
+        className={`rounded-lg px-3 py-2 text-sm ${
+          active
+            ? "bg-sidebar-accent text-sidebar-foreground"
+            : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+        } ${index > 0 ? "mt-0.5" : ""}`}
+      >
+        {item.label}
+      </Link>
+    );
+  };
+
   return (
     <nav className="flex flex-col gap-1">
-      {NAV.map((item, index) => {
-        const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-        const showGroup = Boolean(item.group) && NAV[index - 1]?.group !== item.group;
+      {primary.map((item, index) => renderLink(item, index))}
+      {groupNames.map((group) => {
+        const items = NAV.filter((item) => item.group === group);
+        const touched = items.some((item) => isActive(item.href, pathname));
+        const expanded = manual[group] ?? touched;
         return (
-          <Fragment key={item.href}>
-            {showGroup ? (
-              <p className="mb-1 mt-4 px-3 text-[11px] tracking-wide text-sidebar-foreground/50">{item.group}</p>
-            ) : null}
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              className={`rounded-lg px-3 py-2 text-sm ${
-                active
-                  ? "bg-sidebar-accent text-sidebar-foreground"
-                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-              }`}
+          <Fragment key={group}>
+            <button
+              type="button"
+              onClick={() => setManual((state) => ({ ...state, [group]: !expanded }))}
+              className="mt-4 flex items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-medium tracking-wide text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-foreground"
             >
-              {item.label}
-            </Link>
+              <span>{group}</span>
+              <span aria-hidden>{expanded ? "▾" : "▸"}</span>
+            </button>
+            {expanded ? items.map((item) => renderLink(item, 0)) : null}
           </Fragment>
         );
       })}

@@ -113,22 +113,33 @@ export default async function DashboardPage({
           ) : null}
         </section>
         <section className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 lg:col-span-2">
-          <h2 className="font-medium">这个阶段在做什么</h2>
-          <ul className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">
-            <li>平台自动同步未启用。抖音、视频号、小红书都先靠文件导入和手工补录。</li>
+          <h2 className="font-medium">上手顺序：账号 → 导入 → 复盘</h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
             <li>
-              飞书可以测试连接并只读导入一张表。双向同步仍未启用，已入库作品不依赖飞书。
-              <Link href="/feishu" className="ml-1 text-primary hover:underline">
-                去连接
-              </Link>
+              先在
+              <Link href="/accounts" className="mx-1 text-primary hover:underline">账号中心</Link>
+              建档：平台、账号名称、平台 ID；点进账号可补定位与质量门槛。
             </li>
             <li>
-              <Link href="/about" className="text-primary hover:underline">
-                查看阶段边界
-              </Link>
+              在
+              <Link href="/import" className="mx-1 text-primary hover:underline">数据导入</Link>
+              选文件、选账号、确认列映射后提交；失败行到
+              <Link href="/imports" className="mx-1 text-primary hover:underline">导入记录</Link>
+              看原因，改完重传，重复作品自动跳过不会复制两遍。
             </li>
-          </ul>
-          <p className="mt-4 text-xs text-muted-foreground">
+            <li>
+              在
+              <Link href="/publications" className="mx-1 text-primary hover:underline">作品列表</Link>
+              直接看播放、点赞、评论、分享、完播，点进单条看历史快照和原文链接做复盘。
+            </li>
+          </ol>
+          <p className="mt-4 rounded-lg bg-secondary/50 px-3 py-2 text-xs leading-5 text-muted-foreground">
+            飞书连接用于只读预览并导入一张多维表，不自动发布、不回写飞书；平台官方 API 与定时自动同步属后续阶段。
+            <Link href="/feishu" className="ml-1 text-primary hover:underline">
+              去飞书连接
+            </Link>
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">
             筛选：{filters.from} 至 {filters.to}
             {filters.accountId ? " · 已限定账号" : " · 全部账号"}
           </p>
