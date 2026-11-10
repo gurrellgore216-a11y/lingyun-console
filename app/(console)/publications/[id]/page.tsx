@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { METRIC_FIELDS, METRIC_LABEL, readMetricMap } from "@/lib/metrics";
 import { PLATFORM_LABEL, PUBLICATION_STATUS_LABEL, sourceLabel, type PlatformCode } from "@/lib/platforms";
 import { MetricForm } from "@/components/metric-form";
+import { ReviewNoteForm } from "@/components/review-note-form";
 import { MetricValue } from "@/components/metric-value";
 import { PageHeader } from "@/components/page-header";
 import { PlatformBadge } from "@/components/platform-badge";
@@ -157,13 +158,22 @@ export default async function PublicationDetailPage({
             ) : null}
           </section>
         </div>
-        <section className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 lg:col-span-2">
-          <h2 className="font-medium">手工补录快照</h2>
-          <p className="mt-1 mb-3 text-xs leading-5 text-muted-foreground">
-            从后台导出或口头核对的数字写在这里。旧快照保留，用来对照，不会被这次提交盖掉。
-          </p>
-          <MetricForm publicationId={publication.id} />
-        </section>
+        <div className="space-y-4 lg:col-span-2">
+          <section className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+            <h2 className="font-medium">手工补录快照</h2>
+            <p className="mt-1 mb-3 text-xs leading-5 text-muted-foreground">
+              从后台导出或口头核对的数字写在这里。旧快照保留，用来对照，不会被这次提交盖掉。
+            </p>
+            <MetricForm publicationId={publication.id} />
+          </section>
+          <section className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+            <h2 className="font-medium">复盘笔记</h2>
+            <p className="mt-1 mb-3 text-xs leading-5 text-muted-foreground">
+              对着这条的指标写结论：哪里做对、哪段偏弱、下次选题和开头怎么调。笔记和历史文案、指标快照分开存。
+            </p>
+            <ReviewNoteForm publicationId={publication.id} initialNote={publication.reviewNote} />
+          </section>
+        </div>
       </div>
     </div>
   );

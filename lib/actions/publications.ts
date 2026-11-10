@@ -150,3 +150,26 @@ export async function addMetricAction(_prev: ActionState, formData: FormData): P
   }
   return { ok: true, message: "已追加一条快照，之前的记录仍在。" };
 }
+
+/** 保存作品复盘笔记：空文本清空（存 null，不留空串）。笔记挂在这次发布记录上，和指标快照同屏对照。 */
+export async function saveReviewNoteAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const publicationId = text(formData, "publicationId");
+  const note = String(formData.get("reviewNote") ?? "").trim();
+  if (!publicationId) return { ok: false, message: "作品不存在" };
+  const publication = await prisma.publication.findFirst({ where: { id: publicationId, deletedAt: null } });
+  if (!publication) return { ok: false, message: "作品不存在或已删除" };
+  await prisma.publication.update({
+    where: { id: publicationId },
+    data: { reviewNote: note || null },
+  });
+  await writeAudit({
+    actorId: user.id,
+    action: "save_review_note",
+    entityType: "publication",
+    entityId: publicationId,
+    changedFields: { hasNote: Boolean(note), length: note.length },
+  });
+  revalidatePath(`/publications/${publicationId}`);
+  return { ok: true, message: note ? "复盘笔记已保存，下次复盘可在此继续补充。" : "复盘笔记已清空。" };
+}
