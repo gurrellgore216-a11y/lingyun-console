@@ -29,10 +29,22 @@ export default async function DashboardPage({
       hint: `${filters.from} 至 ${filters.to}`,
     },
     {
-      label: "待审核内容",
-      value: data.pendingReview,
-      href: "/content?queue=review",
-      hint: "历史导入直接记为已发布",
+      label: "待分配内容",
+      value: data.inboxCount,
+      href: "/inbox",
+      hint: "外部提交但没带账号，等人工指派",
+    },
+    {
+      label: "待人工终审",
+      value: data.reviewQueue,
+      href: "/reviews",
+      hint: "系统不自动打分，按账号门槛拦截",
+    },
+    {
+      label: "发布就绪",
+      value: data.readyCount,
+      href: "/content?queue=ready",
+      hint: "审核通过，仍需人工发布",
     },
     {
       label: "导入失败行",
@@ -49,7 +61,7 @@ export default async function DashboardPage({
         title="今天在管哪些账号，这个区间发出了什么"
         description="数字都能点进明细。发布数按作品的实际发布时间计算，不是创建或导入的时间。"
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => (
           <Link
             key={card.label}

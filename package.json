@@ -11,7 +11,11 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "test": "tsx --test tests/**/*.test.ts",
-    "acceptance": "tsx scripts/acceptance.ts"
+    "acceptance": "tsx scripts/acceptance.ts",
+    "smoke:stage2": "tsx scripts/stage2-smoke.ts",
+    "smoke:feishu": "tsx scripts/feishu-smoke.ts",
+    "smoke:llm": "tsx scripts/llm-smoke.ts",
+    "smoke:ui": "tsx scripts/stage2-ui-smoke.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

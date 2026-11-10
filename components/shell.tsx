@@ -2,41 +2,52 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useState, type ReactNode } from "react";
 import { logoutAction } from "@/lib/actions/auth";
 import type { AccountOption } from "@/lib/accounts";
 import { FilterBar } from "@/components/filter-bar";
 import { Button } from "@/components/ui/button";
 
 const NAV = [
-  { href: "/", label: "运营总览" },
-  { href: "/accounts", label: "账号中心" },
-  { href: "/publications", label: "作品列表" },
-  { href: "/import", label: "数据导入" },
-  { href: "/feishu", label: "飞书连接" },
-  { href: "/imports", label: "导入记录" },
-  { href: "/audit", label: "审计日志" },
-  { href: "/about", label: "阶段说明" },
+  { href: "/", label: "运营总览", group: "" },
+  { href: "/accounts", label: "账号中心", group: "" },
+  { href: "/publications", label: "作品列表", group: "" },
+  { href: "/import", label: "数据导入", group: "" },
+  { href: "/imports", label: "导入记录", group: "" },
+  { href: "/inbox", label: "收件箱", group: "阶段 2 · 生产与审核" },
+  { href: "/topics", label: "选题库", group: "阶段 2 · 生产与审核" },
+  { href: "/content", label: "内容档案", group: "阶段 2 · 生产与审核" },
+  { href: "/assets", label: "素材中心", group: "阶段 2 · 生产与审核" },
+  { href: "/reviews", label: "人工终审", group: "阶段 2 · 生产与审核" },
+  { href: "/settings/llm", label: "模型接入", group: "其他" },
+  { href: "/feishu", label: "飞书连接", group: "其他" },
+  { href: "/audit", label: "审计日志", group: "其他" },
+  { href: "/about", label: "阶段说明", group: "其他" },
 ];
 
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
     <nav className="flex flex-col gap-1">
-      {NAV.map((item) => {
+      {NAV.map((item, index) => {
         const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        const showGroup = Boolean(item.group) && NAV[index - 1]?.group !== item.group;
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            className={`rounded-lg px-3 py-2 text-sm ${
-              active
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-            }`}
-          >
-            {item.label}
-          </Link>
+          <Fragment key={item.href}>
+            {showGroup ? (
+              <p className="mb-1 mt-4 px-3 text-[11px] tracking-wide text-sidebar-foreground/50">{item.group}</p>
+            ) : null}
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              className={`rounded-lg px-3 py-2 text-sm ${
+                active
+                  ? "bg-sidebar-accent text-sidebar-foreground"
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              }`}
+            >
+              {item.label}
+            </Link>
+          </Fragment>
         );
       })}
     </nav>
@@ -57,7 +68,7 @@ export function Shell({
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
         <div className="px-5 py-6">
           <p className="font-heading text-2xl">凌云</p>
           <p className="mt-1 text-xs text-sidebar-foreground/65">多账号内容运营总控台</p>
@@ -77,7 +88,7 @@ export function Shell({
       {open ? (
         <div className="fixed inset-0 z-40 md:hidden">
           <button className="absolute inset-0 bg-black/40" aria-label="关闭菜单" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-sidebar p-4 text-sidebar-foreground">
+          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col overflow-y-auto bg-sidebar p-4 text-sidebar-foreground">
             <p className="font-heading mb-4 text-2xl">凌云</p>
             <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
           </aside>

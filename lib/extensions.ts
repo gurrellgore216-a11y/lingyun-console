@@ -1,7 +1,8 @@
 /**
  * Stage 2–4 extension points. These types match PRD §6.1.
  * External tools must not write database tables directly.
- * Routes under /api/extensions return 501 until the stage is implemented.
+ * Stage 2 content intake is implemented at POST /api/extensions/content-intake
+ * (see lib/stage2/). Feishu and platform sync routes still return 501.
  * Stage 0 read-only inventory is recorded in ROADMAP.md. Do not copy those
  * tokens into feishu_record_links until a reviewed Stage 3 sync exists.
  */

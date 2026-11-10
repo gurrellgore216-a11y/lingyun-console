@@ -17,7 +17,7 @@ export default async function LoginPage({
             多账号内容运营总控台。账号、作品和指标分开存放，历史导入不会把不同平台的数据混在一起。
           </p>
         </div>
-        <p className="mt-10 text-xs text-[#f3efe6]/50">阶段 1 · 账号、导入、作品与手工快照</p>
+        <p className="mt-10 text-xs text-[#f3efe6]/50">阶段 1 + 2 · 账号、导入、收件箱、审核与发布就绪</p>
       </section>
       <section className="flex items-center px-6 py-12 md:px-16">
         <div className="w-full max-w-sm">

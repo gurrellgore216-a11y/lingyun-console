@@ -53,13 +53,16 @@ export async function listPublications(filters: ListFilters, accountIdOverride?:
 
 export async function getDashboard(filters: ListFilters) {
   const where = publicationWhere(filters);
-  const [accountCount, publishCount, pendingReview, invalidRows, recent, grouped, accounts] =
+  const [accountCount, publishCount, pendingReview, inboxCount, reviewQueue, readyCount, invalidRows, recent, grouped, accounts] =
     await Promise.all([
       prisma.platformAccount.count({ where: { deletedAt: null } }),
       prisma.publication.count({ where }),
       prisma.contentItem.count({
         where: { deletedAt: null, status: { in: ["draft", "pending_review"] } },
       }),
+      prisma.contentItem.count({ where: { deletedAt: null, status: "inbox" } }),
+      prisma.contentItem.count({ where: { deletedAt: null, status: "pending_review" } }),
+      prisma.contentItem.count({ where: { deletedAt: null, status: "ready" } }),
       prisma.importRow.count({ where: { status: "invalid" } }),
       prisma.publication.findMany({
         where,
@@ -86,6 +89,9 @@ export async function getDashboard(filters: ListFilters) {
     accountCount,
     publishCount,
     pendingReview,
+    inboxCount,
+    reviewQueue,
+    readyCount,
     invalidRows,
     recent,
     accounts: accounts.map((account) => ({

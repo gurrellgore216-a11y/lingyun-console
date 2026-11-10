@@ -1,11 +1,29 @@
 import { feishuValueToText } from "@/lib/feishu/values";
+import { parseScopeError } from "@/lib/feishu/diagnostics";
 
 const OPEN_BASE = () => (process.env.FEISHU_OPEN_BASE_URL || "https://open.feishu.cn").replace(/\/$/, "");
 
+/** 带飞书错误码、缺失权限码和一键申请链接的错误，页面据此渲染修复清单。 */
 export class FeishuError extends Error {
-  constructor(message: string) {
+  code: number;
+  scopes: string[];
+  applyUrl: string | null;
+
+  constructor(
+    message: string,
+    options: { code?: number; scopes?: string[]; applyUrl?: string | null } = {},
+  ) {
     super(message);
+    this.name = "FeishuError";
+    this.code = options.code ?? 0;
+    this.scopes = options.scopes ?? [];
+    this.applyUrl = options.applyUrl ?? null;
   }
+}
+
+function toFeishuError(error: unknown): FeishuError {
+  if (error instanceof FeishuError) return error;
+  return new FeishuError(error instanceof Error ? error.message : "读取失败");
 }
 
 type TokenCache = { key: string; token: string; expiresAt: number };
@@ -36,7 +54,12 @@ async function feishuFetch(token: string | null, path: string, init?: RequestIni
   const code = typeof body.code === "number" ? body.code : response.ok ? 0 : response.status;
   if (!response.ok || code !== 0) {
     const msg = typeof body.msg === "string" ? body.msg : `HTTP ${response.status}`;
-    throw new FeishuError(explainFeishuError(code, msg));
+    const advice = parseScopeError(msg);
+    throw new FeishuError(explainFeishuError(code, msg), {
+      code,
+      scopes: advice.scopes,
+      applyUrl: advice.applyUrl,
+    });
   }
   return body;
 }
@@ -45,8 +68,11 @@ function explainFeishuError(code: number, msg: string): string {
   if (code === 99991663 || code === 99991661 || /app_id|app_secret|invalid/i.test(msg)) {
     return `飞书凭证无效：${msg}`;
   }
-  if (code === 99991672 || /scope|permission|forbidden/i.test(msg)) {
-    return `应用还没有读取多维表格的权限：${msg}。请在开放平台开通「查看多维表格」和「查看云空间文件」，并把应用加为 Base 的协作者。`;
+  if (code === 99991672 || /Access denied|One of the following scopes/i.test(msg)) {
+    return `飞书返回 99991672：应用还没开通调用该接口所需的 API 权限（权限按接口分组，开了一组不代表另一组也开了）。${msg}`;
+  }
+  if (/permission|forbidden|no permission/i.test(msg)) {
+    return `应用没有访问这个资源的权限：${msg}。把应用加为该 Base 的协作者后再试。`;
   }
   return `飞书接口失败（${code}）：${msg}`;
 }
@@ -115,14 +141,20 @@ function collectBases(value: unknown, into: FeishuBase[]) {
   }
 }
 
-export async function listVisibleBases(token: string): Promise<FeishuBase[]> {
+/**
+ * 列 Base 会试三个入口。返回每个入口的原始错误，让体检能区分
+ * 「99991672 缺 API 权限」与「权限没问题但一个 Base 都看不到」。
+ */
+export async function listVisibleBasesDetailed(
+  token: string,
+): Promise<{ bases: FeishuBase[]; errors: FeishuError[] }> {
   const found: FeishuBase[] = [];
-  const errors: string[] = [];
+  const errors: FeishuError[] = [];
   const attempt = async (run: () => Promise<unknown>) => {
     try {
       collectBases(await run(), found);
     } catch (error) {
-      errors.push(error instanceof Error ? error.message : "读取失败");
+      errors.push(toFeishuError(error));
     }
   };
   await attempt(async () => {
@@ -139,10 +171,15 @@ export async function listVisibleBases(token: string): Promise<FeishuBase[]> {
       body: JSON.stringify({ search_key: "表", count: 50, offset: 0, docs_types: ["bitable"] }),
     }),
   );
-  if (found.length === 0 && errors.length > 0) throw new FeishuError(errors[0]);
   const unique = new Map<string, FeishuBase>();
   for (const base of found) unique.set(base.appToken, base);
-  return [...unique.values()];
+  return { bases: [...unique.values()], errors };
+}
+
+export async function listVisibleBases(token: string): Promise<FeishuBase[]> {
+  const { bases, errors } = await listVisibleBasesDetailed(token);
+  if (bases.length === 0 && errors.length > 0) throw errors[0];
+  return bases;
 }
 
 export async function listBaseTables(token: string, appToken: string): Promise<FeishuTable[]> {
@@ -157,6 +194,30 @@ export async function listBaseTables(token: string, appToken: string): Promise<F
     if (!record || typeof record.table_id !== "string") return [];
     return [{ tableId: record.table_id, name: typeof record.name === "string" ? record.name : "未命名表" }];
   });
+}
+
+/**
+ * 完整体检用：只读字段定义和 1 行记录，验证 L4 数据可读，
+ * 不把整张表拉下来（正式导入才走 readBitable，上限 2000 行）。
+ */
+export async function probeBitable(
+  token: string,
+  appToken: string,
+  tableId: string,
+): Promise<{ fieldCount: number; sampleRows: number }> {
+  const fieldBody = await feishuFetch(
+    token,
+    `/open-apis/bitable/v1/apps/${encodeURIComponent(appToken)}/tables/${encodeURIComponent(tableId)}/fields?page_size=100`,
+  );
+  const fieldData = asRecord(fieldBody.data);
+  const fieldItems = Array.isArray(fieldData?.items) ? fieldData.items : [];
+  const recordBody = await feishuFetch(
+    token,
+    `/open-apis/bitable/v1/apps/${encodeURIComponent(appToken)}/tables/${encodeURIComponent(tableId)}/records?page_size=1`,
+  );
+  const recordData = asRecord(recordBody.data);
+  const records = Array.isArray(recordData?.items) ? recordData.items : [];
+  return { fieldCount: fieldItems.length, sampleRows: records.length };
 }
 
 const RECORD_CAP = 2000;
