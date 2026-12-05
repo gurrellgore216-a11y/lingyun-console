@@ -1,6 +1,12 @@
 # 凌云多账号内容运营总控台
 
-> English overview: [README.en.md](./README.en.md)
+> **English summary** — An internal operations console for running multiple social content accounts from one place. Next.js 16 (App Router, React 19) + Prisma 6 + PostgreSQL, self-hosted, no Docker or cloud dependency required for daily use.
+>
+> The hard part of this domain is not the tables, it is the rules: imports must separate bad rows from good rows and survive partial failure; re-imports must be idempotent by platform post ID; metrics are append-only and "not provided" must never collapse into `0`; filtering follows the publisher's local calendar day. Those rules live in the import and snapshot code and are covered by tests.
+>
+> **LLM layer:** provider-agnostic content generation with five channels behind one adapter — DeepSeek, **Grok (xAI)**, local Ollama, a generic OpenAI-compatible channel, and Gemini. Grok is wired in as a first-class provider because xAI's endpoint is OpenAI-compatible, so request building, response parsing, error classification and secret scrubbing are shared rather than reimplemented.
+>
+> Full English overview: [README.en.md](./README.en.md)
 
 阶段 1 交付账号中心、历史导入、作品列表和手工指标快照；阶段 2 第一批交付收件箱、选题库、文案版本、素材中心、人工终审与发布就绪。界面为中文，时间按北京时间（Asia/Shanghai，UTC+8）展示，数据库里存带时区的时间戳。
 
