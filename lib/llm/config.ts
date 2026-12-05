@@ -10,7 +10,7 @@ import {
 export type { PublicProviderView } from "./types";
 
 /**
- * 四个通道的默认配置。env 同名前缀可以逐项覆盖。
+ * 五个通道的默认配置。env 同名前缀可以逐项覆盖。
  * 本机 openai_compat 默认指向 Ollama 的 /v1 兼容层，仅用于验证通用适配器；
  * 换成 OpenAI / Gemini 官方地址并填 API key 即可切到云端。
  */
@@ -25,6 +25,17 @@ export const PROVIDER_SPECS: readonly ProviderSpec[] = [
     requiresKey: true,
     protocol: "openai",
     note: "与你现有 Obsidian / 网页版工作台共用同一个 key 和 deepseek-flash 模型，按量计费。",
+  },
+  {
+    id: "grok",
+    label: "Grok API (xAI)",
+    role: "第二主写通道：长文改稿、结构化拆解、英文稿直出",
+    envPrefix: "GROK",
+    defaultBaseUrl: "https://api.x.ai/v1",
+    defaultModel: "grok-4",
+    requiresKey: true,
+    protocol: "openai",
+    note: "xAI 官方接口与 OpenAI 兼容，只换 base url 和 key。模型名按账号可用性改成 grok-4 / grok-4-fast 等。",
   },
   {
     id: "ollama",

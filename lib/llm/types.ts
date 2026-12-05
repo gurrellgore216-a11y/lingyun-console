@@ -2,10 +2,10 @@
  * 内容生成的模型接入类型。阶段 A 只负责「能调通」，不负责写稿。
  *
  * 协议只有两种：OpenAI 兼容的 /chat/completions 与 Ollama 原生 /api/chat。
- * 四个通道是四份配置，不是四套实现；切换只改 .env，不改代码。
+ * 五个通道是五份配置，不是五套实现；切换只改 .env，不改代码。
  */
 
-export const PROVIDER_IDS = ["deepseek", "ollama", "openai_compat", "gemini"] as const;
+export const PROVIDER_IDS = ["deepseek", "grok", "ollama", "openai_compat", "gemini"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export type ProviderProtocol = "openai" | "ollama";

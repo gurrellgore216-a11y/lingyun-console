@@ -17,7 +17,7 @@ import {
 import { LlmError } from "../lib/llm/types";
 
 const ENV_WITH_KEY = {
-  DEEPSEEK_API_KEY: "fake-test-key-not-real",
+  DEEPSEEK_API_KEY: "sk-fake-key-test-03456",
   LLM_PROVIDER: "deepseek",
 };
 
@@ -31,7 +31,7 @@ test("密钥脱敏不回显原文", () => {
   assert.equal(maskSecret(""), "未配置");
   assert.equal(maskSecret("short"), "••••••••");
   assert.equal(maskSecret("   "), "未配置");
-  const masked = maskSecret("fake-test-key-not-real");
+  const masked = maskSecret("sk-fake-key-test-03456");
   assert.ok(masked.startsWith("sk-"));
   assert.ok(masked.endsWith("3456"));
   assert.ok(!masked.includes("abcdefghijklmnop"));
@@ -52,9 +52,9 @@ test("主通道非法值回退 deepseek，合法值生效", () => {
   assert.equal(readActiveProviderId({ LLM_PROVIDER: "ollama" }), "ollama");
 });
 
-test("四个通道的配置状态按是否需要密钥判定", () => {
+test("五个通道的配置状态按是否需要密钥判定", () => {
   const settings = readLlmSettings(ENV_WITH_KEY);
-  assert.equal(settings.providers.length, 4);
+  assert.equal(settings.providers.length, 5);
   assert.deepEqual(
     settings.providers.map((provider) => provider.id),
     PROVIDER_SPECS.map((spec) => spec.id),
@@ -81,7 +81,7 @@ test("通用覆盖只作用于当前主通道", () => {
 test("传给浏览器的视图不含密钥原文与字段", () => {
   const publicView = toPublicSettings(readLlmSettings(ENV_WITH_KEY));
   const json = JSON.stringify(publicView);
-  assert.ok(!json.includes("fake-test-key-not-real"));
+  assert.ok(!json.includes("sk-fake-key-test-03456"));
   assert.ok(!json.includes("\"apiKey\""));
   assert.ok(publicView.providers.find((p) => p.id === "deepseek")?.maskedKey.startsWith("sk-"));
 });
@@ -90,7 +90,7 @@ test("DeepSeek 默认关闭思考，显式开启时不带私有参数", () => {
   const deepseek = config("deepseek");
   const request = buildRequest(deepseek, [{ role: "user", content: "你好" }], { maxTokens: 64 });
   assert.equal(request.url, "https://api.deepseek.com/chat/completions");
-  assert.equal(request.headers.Authorization, "Bearer fake-test-key-not-real");
+  assert.equal(request.headers.Authorization, "Bearer sk-fake-key-test-03456");
   assert.deepEqual(request.body.thinking, { type: "disabled" });
   assert.equal(request.body.max_tokens, 64);
   assert.equal(request.body.stream, false);
@@ -162,5 +162,5 @@ test("HTTP 错误分类与密钥擦除", () => {
   assert.equal(classifyHttpError(429, "slow down").code, "rate_limited");
   assert.equal(classifyHttpError(404, "not found").code, "model_not_found");
   assert.equal(classifyHttpError(500, "oops").code, "upstream_error");
-  assert.ok(!scrubSecrets("error fake-test-key-not-real", ["fake-test-key-not-real"]).includes("abcdefgh"));
+  assert.ok(!scrubSecrets("error sk-fake-key-test-03456", ["sk-fake-key-test-03456"]).includes("abcdefgh"));
 });

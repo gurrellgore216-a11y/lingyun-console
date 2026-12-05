@@ -1,5 +1,7 @@
 # 凌云多账号内容运营总控台
 
+> English overview: [README.en.md](./README.en.md)
+
 阶段 1 交付账号中心、历史导入、作品列表和手工指标快照；阶段 2 第一批交付收件箱、选题库、文案版本、素材中心、人工终审与发布就绪。界面为中文，时间按北京时间（Asia/Shanghai，UTC+8）展示，数据库里存带时区的时间戳。
 
 独立 Web 工作台，PostgreSQL 是业务主库。系统不自动发布、不登录平台、不抓取，也不改写飞书。
@@ -266,9 +268,12 @@ npm run smoke:ui        # 本机 Edge 真实点击：指派 → 送审 → 低�
 | 通道 | 协议 | 默认模型 | 分工 |
 | --- | --- | --- | --- |
 | `deepseek` | OpenAI 兼容 `/chat/completions` | `deepseek-flash` | 主写：拆解、起标题、改写、口播等中文长文 |
+| `grok` | OpenAI 兼容 | `grok-4` | 第二主写：长文改稿、结构化拆解、英文稿直出 |
 | `ollama` | 原生 `/api/chat` | `qwen3:8b` | 辅助：分类打标、字段抽取、初筛打分、断网兜底 |
 | `openai_compat` | OpenAI 兼容 | `qwen2.5vl:latest`（本机 Ollama /v1 替身） | 预留：将来接 OpenAI 或任意兼容服务 |
 | `gemini` | OpenAI 兼容 | `gemini-2.5-flash` | 可选：只有单独申请 Gemini API key 才启用 |
+
+**Grok（xAI）已作为一等通道接入**：xAI 的 `/v1/chat/completions` 与 OpenAI 协议一致，因此沿用同一套请求构造、响应解析、错误分类与密钥擦除代码，只多一份配置，不是另写一套实现。`.env` 里填 `GROK_API_KEY` 并把 `LLM_PROVIDER=grok` 即可把它设为主通道；模型名换成账号可用的 `grok-4` / `grok-4-fast` 等。
 
 配置只在本机 `.env`（`.gitignore` 已忽略），密钥不进数据库、页面只显示首尾各几位的脱敏形态，也不提供在界面里填 key 的输入框。切换主通道改 `LLM_PROVIDER`；`LLM_BASE_URL / LLM_API_KEY / LLM_MODEL` 只覆盖当前主通道。改完 `.env` 要重启 `npm run dev`。
 
@@ -316,7 +321,7 @@ docker compose exec app npm run acceptance
 - `prisma/schema.prisma`：PRD 第四章的业务表和运行表（阶段 2 无需新迁移）
 - `lib/import/`：解析、校验、幂等写入
 - `lib/stage2/`：收件箱协议、状态与门槛规则、素材登记
-- `lib/llm/`：四条模型通道的配置、调用、错误分类与连通性体检（纯函数有单测）
+- `lib/llm/`：五条模型通道的配置、调用、错误分类与连通性体检（纯函数有单测）
 - `app/(console)/{inbox,topics,assets,reviews}/`：阶段 2 页面
 - `app/(console)/settings/llm/`：模型接入与连通性体检页
 - `samples/history-import-sample.csv`：约 20 行的示例
